@@ -1,0 +1,93 @@
+name: lean-build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+          nproc
+
+      - uses: actions/checkout@v4
+
+      - name: Clone grh-lean at 72fead10
+        run: |
+          git clone https://github.com/lsernau/grh-lean.git
+          cd grh-lean
+          git checkout 72fead102f663d5c7a407964a13dc0cf9d977207
+          git log -1 --format='%H %cd'
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Download Mathlib cache
+        working-directory: grh-lean/grh-compact
+        run: |
+          lean --version
+          lake exe cache get
+
+      - name: Restore project build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: grh-lean/grh-compact/.lake/build
+          key: grh-compact-72fead10-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: grh-compact-72fead10-
+
+      - name: lake build
+        working-directory: grh-lean/grh-compact
+        run: |
+          set -o pipefail
+          timeout 300m lake build 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Save project build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: grh-lean/grh-compact/.lake/build
+          key: grh-compact-72fead10-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Print axioms of the five main theorems
+        working-directory: grh-lean/grh-compact
+        run: |
+          set -o pipefail
+          lake env lean scripts/PrintAxioms.lean 2>&1 | tee "$GITHUB_WORKSPACE/print_axioms.log"
+
+      - name: Check WeightOneCoreSupersymmetry (original and patched)
+        working-directory: grh-lean/grh-compact
+        run: |
+          cp "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry.lean" "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry_patched.lean" .
+          set +e
+          lake env lean WeightOneCoreSupersymmetry.lean > "$GITHUB_WORKSPACE/original.log" 2>&1
+          echo "exit=$?" >> "$GITHUB_WORKSPACE/original.log"
+          lake env lean WeightOneCoreSupersymmetry_patched.lean > "$GITHUB_WORKSPACE/patched.log" 2>&1
+          patched_status=$?
+          echo "exit=$patched_status" >> "$GITHUB_WORKSPACE/patched.log"
+          echo "----- original -----"; cat "$GITHUB_WORKSPACE/original.log"
+          echo "----- patched -----"; cat "$GITHUB_WORKSPACE/patched.log"
+          exit $patched_status
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: "*.log"
+          if-no-files-found: warn
