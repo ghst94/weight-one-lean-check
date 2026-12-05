@@ -1,3 +1,6 @@
+import Main
+import Mathlib
+
 /-!
 # WeightOneDeligneHoltz.lean
 Companion to M. Rios, *Weight-One Purity and Arithmetic String Scattering*,
@@ -38,8 +41,6 @@ In particular this is not a new independent proof of GRH or a verification
 certificate for the entire manuscript. The #print axioms commands are audit
 hooks for the eventual kernel run.
 -/
-import Main
-import Mathlib
 
 namespace TateWeightOne
 open scoped BigOperators
