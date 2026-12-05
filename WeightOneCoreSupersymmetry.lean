@@ -59,9 +59,9 @@ theorem iia_multiplet_count : (35 : ℕ) + 8 + 1 + 56 + 28 =
 
 /-- Scalar norm form of the positive-energy supersymmetric pairing.
     The Hilbert adjoint/eigenvector argument supplies hpair in the paper. -/
-theorem paired_mode_norm_sq (λ b f : ℝ) (hλ : 0 < λ)
-    (hpair : f ^ 2 = λ * b ^ 2) : f ^ 2 / λ = b ^ 2 := by
-  apply (div_eq_iff (ne_of_gt hλ)).2
+theorem paired_mode_norm_sq (l b f : ℝ) (hl : 0 < l)
+    (hpair : f ^ 2 = l * b ^ 2) : f ^ 2 / l = b ^ 2 := by
+  apply (div_eq_iff (ne_of_gt hl)).2
   rw [hpair]
   ring
 

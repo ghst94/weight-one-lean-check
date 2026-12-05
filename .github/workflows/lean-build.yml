@@ -70,19 +70,20 @@ jobs:
           set -o pipefail
           lake env lean scripts/PrintAxioms.lean 2>&1 | tee "$GITHUB_WORKSPACE/print_axioms.log"
 
-      - name: Check WeightOneCoreSupersymmetry (original and patched)
+      - name: Check WeightOneCoreSupersymmetry
         working-directory: grh-lean/grh-compact
         run: |
-          cp "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry.lean" "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry_patched.lean" .
+          cp "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry.lean" .
           set +e
-          lake env lean WeightOneCoreSupersymmetry.lean > "$GITHUB_WORKSPACE/original.log" 2>&1
-          echo "exit=$?" >> "$GITHUB_WORKSPACE/original.log"
-          lake env lean WeightOneCoreSupersymmetry_patched.lean > "$GITHUB_WORKSPACE/patched.log" 2>&1
-          patched_status=$?
-          echo "exit=$patched_status" >> "$GITHUB_WORKSPACE/patched.log"
-          echo "----- original -----"; cat "$GITHUB_WORKSPACE/original.log"
-          echo "----- patched -----"; cat "$GITHUB_WORKSPACE/patched.log"
-          exit $patched_status
+          lake env lean WeightOneCoreSupersymmetry.lean > "$GITHUB_WORKSPACE/weight_one.log" 2>&1
+          status=$?
+          echo "exit=$status" >> "$GITHUB_WORKSPACE/weight_one.log"
+          cat "$GITHUB_WORKSPACE/weight_one.log"
+          if grep -q "sorryAx" "$GITHUB_WORKSPACE/weight_one.log"; then
+            echo "::error::a theorem depends on sorryAx"
+            exit 1
+          fi
+          exit $status
 
       - name: Upload logs
         if: always()
