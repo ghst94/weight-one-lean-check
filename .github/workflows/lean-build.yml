@@ -85,6 +85,22 @@ jobs:
           fi
           exit $status
 
+      - name: Check WeightOneDeligneHoltz
+        if: always() && hashFiles('WeightOneDeligneHoltz.lean') != ''
+        working-directory: grh-lean/grh-compact
+        run: |
+          cp "$GITHUB_WORKSPACE/WeightOneDeligneHoltz.lean" .
+          set +e
+          lake env lean WeightOneDeligneHoltz.lean > "$GITHUB_WORKSPACE/holtz.log" 2>&1
+          status=$?
+          echo "exit=$status" >> "$GITHUB_WORKSPACE/holtz.log"
+          cat "$GITHUB_WORKSPACE/holtz.log"
+          if grep -q "sorryAx" "$GITHUB_WORKSPACE/holtz.log"; then
+            echo "::error::a theorem depends on sorryAx"
+            exit 1
+          fi
+          exit $status
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
