@@ -389,7 +389,8 @@ theorem finite_evaluation_bound {ι : Type*} (S : Finset ι)
     (i : ι) (hi : i ∈ S) :
     m i * ‖x i‖ ^ 2 ≤ ∑ j ∈ S, m j * ‖x j‖ ^ 2 := by
   classical
-  exact Finset.single_le_sum (fun j hj => mul_nonneg (hm j hj) (sq_nonneg _)) hi
+  exact Finset.single_le_sum (f := fun j => m j * ‖x j‖ ^ 2)
+    (fun j hj => mul_nonneg (hm j hj) (sq_nonneg ‖x j‖)) hi
 
 /-- Infinite weighted sample norm: explicitly require summation to converge.
     The proof preserves HasSum, not just a potentially divergent tsum. -/
