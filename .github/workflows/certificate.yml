@@ -1,0 +1,108 @@
+name: certificate
+
+# Produces a verification certificate for WeightOneCoreSupersymmetry.lean.
+# Unlike lean-build.yml, this never restores the project build cache: grh-compact
+# is rebuilt from source and every declaration in it is re-checked by the kernel.
+# Mathlib comes from the official Mathlib build cache (lake exe cache get).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag for the certificate (e.g. cert-v1)"
+        required: true
+        default: "cert-v1"
+
+permissions:
+  contents: write
+
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+          nproc
+
+      - uses: actions/checkout@v4
+
+      - name: Clone grh-lean at 72fead10
+        run: |
+          git clone https://github.com/lsernau/grh-lean.git
+          cd grh-lean
+          git checkout 72fead102f663d5c7a407964a13dc0cf9d977207
+          test "$(git rev-parse HEAD)" = "72fead102f663d5c7a407964a13dc0cf9d977207"
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Download Mathlib cache
+        working-directory: grh-lean/grh-compact
+        run: |
+          lean --version | tee "$GITHUB_WORKSPACE/lean_version.txt"
+          lake exe cache get
+
+      - name: Fresh lake build (no project cache)
+        working-directory: grh-lean/grh-compact
+        run: |
+          set -o pipefail
+          rm -rf .lake/build
+          timeout 330m lake build 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          grep -q "Build completed successfully" "$GITHUB_WORKSPACE/build.log"
+
+      - name: Axioms of the five main theorems
+        working-directory: grh-lean/grh-compact
+        run: |
+          set -o pipefail
+          lake env lean scripts/PrintAxioms.lean 2>&1 | tee "$GITHUB_WORKSPACE/print_axioms.log"
+
+      - name: Compile WeightOneCoreSupersymmetry
+        working-directory: grh-lean/grh-compact
+        run: |
+          cp "$GITHUB_WORKSPACE/WeightOneCoreSupersymmetry.lean" .
+          set +e
+          lake env lean WeightOneCoreSupersymmetry.lean > "$GITHUB_WORKSPACE/weight_one.log" 2>&1
+          echo "exit=$?" >> "$GITHUB_WORKSPACE/weight_one.log"
+          cat "$GITHUB_WORKSPACE/weight_one.log"
+
+      - name: Strict checks and certificate
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/make_certificate.py
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: certificate
+          path: |
+            CERTIFICATE.md
+            *.log
+            lean_version.txt
+          if-no-files-found: warn
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" CERTIFICATE.md build.log print_axioms.log weight_one.log \
+            WeightOneCoreSupersymmetry.lean \
+            --target "$GITHUB_SHA" \
+            --title "Verification certificate $TAG" \
+            --notes-file CERTIFICATE.md

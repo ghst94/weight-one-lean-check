@@ -1,5 +1,7 @@
 /-
-  WeightOneCoreSupersymmetry.lean — UNTESTED starter, not a verification certificate.
+  WeightOneCoreSupersymmetry.lean — kernel-checked companion; see the verification
+  certificate released in github.com/ghst94/weight-one-lean-check. It certifies only
+  the eleven declarations below, not the manuscript.
   Target: lsernau/grh-lean, grh-compact, commit 72fead10.
   Build original project first, then: lake env lean WeightOneCoreSupersymmetry.lean
   Revised companion: scalar pairing, finite Ward identity and tensor scaling.

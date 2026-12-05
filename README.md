@@ -25,6 +25,16 @@ was named `λ`, which is a reserved keyword in Lean 4
   `iia_multiplet_count` use no axioms; the other nine use only
   `[propext, Classical.choice, Quot.sound]`. No `sorryAx`.
 
+## Verification certificate
+
+`.github/workflows/certificate.yml` (manual dispatch) rebuilds `grh-compact` from
+source with no project cache, re-runs the axiom reports, and runs
+`scripts/make_certificate.py`, which refuses to write a certificate if the file
+contains `axiom`, `sorry`, `admit`, `native_decide`, `implemented_by`/`extern`,
+`unsafe` or `debug.skipKernelTC`, or if any declaration uses a non-standard axiom.
+On success it publishes `CERTIFICATE.md` plus the logs as a GitHub release
+(see the Releases page).
+
 ## Scope
 
 Per its own header, the file is a set of finite algebraic checks. It imports the
